@@ -1,0 +1,16 @@
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+    ports:
+      - "3307:3306"
+    volumes:
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+  neo4j:
+    image: neo4j:5
+    environment:
+      NEO4J_AUTH: neo4j/demo12345
+    ports:
+      - "7687:7687"
+      - "7474:7474"

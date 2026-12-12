@@ -1,0 +1,521 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DataGate | Neo4j Graph</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #f5f7fb;
+    color: #1d2939;
+    font: 14px Arial, sans-serif;
+}
+
+.layout {
+    display: grid;
+    grid-template-columns: 235px 1fr;
+    min-height: 100vh;
+}
+
+aside {
+    background: white;
+    border-right: 1px solid #e5eaf1;
+    padding: 24px 16px;
+}
+
+aside h2 {
+    margin: 0 0 30px;
+    color: #315bd6;
+}
+
+aside a {
+    display: block;
+    color: #344054;
+    text-decoration: none;
+    padding: 13px;
+    border-radius: 8px;
+    margin-bottom: 5px;
+}
+
+aside a:hover,
+aside a.active {
+    background: #eef3ff;
+    color: #315bd6;
+}
+
+main {
+    padding: 30px;
+    min-width: 0;
+}
+
+.panel {
+    background: white;
+    border: 1px solid #e5eaf1;
+    border-radius: 12px;
+    padding: 20px;
+    max-width: 1250px;
+    margin: auto;
+}
+
+h1 {
+    margin: 0 0 8px;
+    font-size: 24px;
+}
+
+p {
+    color: #667085;
+}
+
+button {
+    background: #315bd6;
+    color: white;
+    border: 0;
+    border-radius: 8px;
+    padding: 11px 17px;
+    cursor: pointer;
+}
+
+button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    margin: 18px 0;
+}
+
+.toolbar label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+select {
+    padding: 9px;
+    border: 1px solid #d0d5dd;
+    border-radius: 7px;
+}
+
+#graph {
+    border: 1px solid #e5eaf1;
+    background: #fbfcff;
+    width: 100%;
+    height: 610px;
+    border-radius: 10px;
+    overflow: hidden;
+    position: relative;
+}
+
+svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+}
+
+.message {
+    margin: 12px 0;
+    color: #475467;
+    min-height: 20px;
+}
+
+.legend {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    color: #667085;
+    margin: 12px 0;
+}
+
+.dot {
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    margin-right: 6px;
+}
+
+.emp {
+    background: #315bd6;
+}
+
+.dept {
+    background: #0e9384;
+}
+
+@media(max-width:700px) {
+    .layout {
+        grid-template-columns: 1fr;
+    }
+
+    aside {
+        padding: 12px;
+    }
+
+    main {
+        padding: 12px;
+    }
+
+    #graph {
+        height: 500px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="layout">
+
+    <aside>
+        <h2>DataGate</h2>
+
+        <a href="/workspace.html">Dashboard</a>
+        <a href="/datasets.html">Dataset Manager</a>
+        <a href="/graph.html" class="active">Neo4j Graph</a>
+        <a href="/index.html">Back to Login</a>
+    </aside>
+
+    <main>
+        <section class="panel">
+
+            <h1>Employee Relationship Graph</h1>
+
+            <p>
+                Explore employees, departments and reporting links.
+                Salary and phone data are never sent to Neo4j.
+            </p>
+
+            <div class="toolbar">
+
+                <button id="load">Load Graph</button>
+
+                <button id="sync" hidden>
+                    Sync from SQLite
+                </button>
+
+                <label>
+                    Employees
+                    <select id="limit">
+                        <option>50</option>
+                        <option selected>150</option>
+                        <option>300</option>
+                        <option>500</option>
+                    </select>
+                </label>
+
+            </div>
+
+            <div id="status" class="message" role="status"></div>
+
+            <div class="legend">
+                <span>
+                    <i class="dot emp"></i>Employee
+                </span>
+
+                <span>
+                    <i class="dot dept"></i>Department
+                </span>
+
+                <span>
+                    Line = belongs to / reports to
+                </span>
+            </div>
+
+            <div id="graph">
+                <svg
+                    id="canvas"
+                    viewBox="0 0 1000 650"
+                    aria-label="Relationship graph">
+                </svg>
+            </div>
+
+            <p>
+                Drag nodes to reposition. Scroll to zoom.
+                Graph shows up to 500 employees per request.
+            </p>
+
+        </section>
+    </main>
+
+</div>
+
+<script>
+(() => {
+    'use strict';
+
+    const token =
+        sessionStorage.getItem('token') ||
+        localStorage.getItem('token');
+
+    const role =
+        sessionStorage.getItem('role') ||
+        localStorage.getItem('role');
+
+    const status = document.getElementById('status');
+    const svg = document.getElementById('canvas');
+
+    const NS = 'http://www.w3.org/2000/svg';
+
+    if (!token) {
+        location.href = '/index.html';
+        return;
+    }
+
+    if (![
+        'Super Admin',
+        'HR Manager',
+        'IT Security Auditor'
+    ].includes(role)) {
+        status.textContent =
+            'This graph is restricted to authorized roles.';
+        return;
+    }
+
+    document.getElementById('sync').hidden =
+        role !== 'Super Admin';
+
+    let graph = {
+        nodes: [],
+        edges: []
+    };
+
+    let positions = {};
+    let drag = null;
+    let scale = 1;
+
+    function node(tag, attrs, parent = svg) {
+        const el = document.createElementNS(NS, tag);
+
+        Object.entries(attrs).forEach(([k, v]) => {
+            el.setAttribute(k, v);
+        });
+
+        parent.appendChild(el);
+        return el;
+    }
+
+    function render() {
+        svg.replaceChildren();
+
+        const root = node('g', {
+            transform: `translate(500 325) scale(${scale})`
+        });
+
+        graph.nodes.forEach((v, i) => {
+            if (!positions[v.id]) {
+                const a = i * 2.3999632297;
+                const r = 35 + Math.sqrt(i) * 22;
+
+                positions[v.id] = {
+                    x: Math.cos(a) * r,
+                    y: Math.sin(a) * r
+                };
+            }
+        });
+
+        graph.edges.forEach(e => {
+            const a = positions[e.source];
+            const b = positions[e.target];
+
+            if (!a || !b) return;
+
+            const line = node('line', {
+                x1: a.x,
+                y1: a.y,
+                x2: b.x,
+                y2: b.y,
+                stroke: e.label === 'REPORTS_TO'
+                    ? '#e6a23c'
+                    : '#b6c2d6',
+                'stroke-width': 1.3
+            }, root);
+
+            const title = node('title', {}, line);
+            title.textContent = e.label;
+        });
+
+        graph.nodes.forEach(v => {
+            const p = positions[v.id];
+
+            const g = node('g', {
+                transform: `translate(${p.x} ${p.y})`
+            }, root);
+
+            node('circle', {
+                r: v.kind === 'department' ? 13 : 9,
+                fill: v.kind === 'department'
+                    ? '#0e9384'
+                    : '#315bd6',
+                stroke: 'white',
+                'stroke-width': 2
+            }, g);
+
+            const text = node('text', {
+                x: 14,
+                y: 4,
+                'font-size': 11,
+                fill: '#344054'
+            }, g);
+
+            text.textContent = v.label;
+
+            const title = node('title', {}, g);
+
+            title.textContent =
+                `${v.label} — ${v.subtitle}`;
+
+            g.style.cursor = 'grab';
+
+            g.addEventListener('pointerdown', event => {
+                drag = v.id;
+                svg.setPointerCapture(event.pointerId);
+                event.preventDefault();
+            });
+        });
+    }
+
+    function coords(ev) {
+        const rect = svg.getBoundingClientRect();
+
+        return {
+            x: (
+                (ev.clientX - rect.left) /
+                rect.width * 1000 - 500
+            ) / scale,
+
+            y: (
+                (ev.clientY - rect.top) /
+                rect.height * 650 - 325
+            ) / scale
+        };
+    }
+
+    svg.addEventListener('pointermove', ev => {
+        if (!drag) return;
+
+        positions[drag] = coords(ev);
+        render();
+    });
+
+    svg.addEventListener('pointerup', () => {
+        drag = null;
+    });
+
+    svg.addEventListener('pointercancel', () => {
+        drag = null;
+    });
+
+    svg.addEventListener('wheel', ev => {
+        ev.preventDefault();
+
+        scale = Math.max(
+            .2,
+            Math.min(
+                4,
+                scale * (ev.deltaY < 0 ? 1.1 : .9)
+            )
+        );
+
+        render();
+    }, {
+        passive: false
+    });
+
+    async function api(path, method = 'GET') {
+        const response = await fetch(path, {
+            method,
+            headers: {
+                Authorization: token
+            },
+            cache: 'no-store'
+        });
+
+        const payload = await response.json()
+            .catch(() => ({}));
+
+        if (!response.ok) {
+            throw Error(
+                payload.detail ||
+                `Request failed (${response.status})`
+            );
+        }
+
+        return payload;
+    }
+
+    async function load() {
+        status.textContent = 'Loading graph...';
+
+        try {
+            graph = await api(
+                '/graph/data?limit=' +
+                document.getElementById('limit').value
+            );
+
+            positions = {};
+            scale = 1;
+
+            render();
+
+            status.textContent =
+                `Showing ${graph.shown_employees} employees, ` +
+                `${graph.nodes.length} nodes, ` +
+                `${graph.edges.length} connections.` +
+                (
+                    graph.nodes.length
+                        ? ''
+                        : ' Click Sync from SQLite if this is your first run.'
+                );
+
+        } catch (e) {
+            status.textContent = e.message;
+        }
+    }
+
+    async function sync() {
+        if (!confirm(
+            'Refresh the Neo4j graph from the current SQLite employee data?'
+        )) {
+            return;
+        }
+
+        status.textContent = 'Synchronizing...';
+
+        try {
+            const r = await api(
+                '/graph/sync',
+                'POST'
+            );
+
+            status.textContent =
+                `Synced ${r.employees} employees and ` +
+                `${r.reporting_links} reporting links.`;
+
+            await load();
+
+        } catch (e) {
+            status.textContent = e.message;
+        }
+    }
+
+    document.getElementById('load').onclick = load;
+    document.getElementById('sync').onclick = sync;
+
+    load();
+})();
+</script>
+
+</body>
+</html>

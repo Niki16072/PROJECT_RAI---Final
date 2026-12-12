@@ -1,0 +1,65 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DataGate | Workspace</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="app"></div>
+<script>
+(function () {
+    const currentRole = sessionStorage.getItem('role') || '';
+    const definitions = {
+        'Super Admin': {
+            subtitle: 'Ask approved questions and manage system backups.',
+            access: ['Approved employee queries', 'Backup and restore', 'Security and activity logs'],
+            chips: ['Show all employee data', 'List all employee names', 'How many employees are there?']
+        },
+        'Department Manager': {
+            subtitle: 'View approved information about your department.',
+            access: ['Department employee list', 'Department performance'],
+            chips: ['Show my department employees', 'Show department performance']
+        },
+        'Finance Officer': {
+            subtitle: 'View approved salary information.',
+            access: ['Employee salaries', 'Department salary summary'],
+            chips: ['Show employee salaries', 'Show department salary summary']
+        },
+        'IT Security Auditor': {
+            subtitle: 'Review system security and activity.',
+            access: ['Audit logs', 'Security overview', 'Backup history'],
+            chips: ['Show system security status']
+        },
+        'Team Lead': {
+            subtitle: 'View your assigned team.',
+            access: ['Team members', 'Team performance ratings'],
+            chips: ['Show my team members']
+        },
+        'Employee': {
+            subtitle: 'View your own employee information.',
+            access: ['Own profile', 'Own salary and phone', 'Employee directory'],
+            chips: ['Show my profile', 'What is my salary?', 'List all employee names']
+        }
+    };
+    const info = definitions[currentRole];
+    if (!info) {
+        location.replace('/index.html');
+        return;
+    }
+    window.PAGE = {
+        role: currentRole,
+        title: currentRole + ' Workspace',
+        subtitle: info.subtitle,
+        access: info.access,
+        chips: info.chips,
+        logTitle: 'My Activity',
+        logDescription: 'Recent requests and access decisions.'
+    };
+})();
+</script>
+<script src="/app.js"></script>
+</body>
+</html>

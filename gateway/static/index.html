@@ -1,0 +1,238 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DataGate - Login</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: #eef2f8;
+    font-family: Arial, sans-serif;
+    color: #15284b;
+}
+
+.login-box {
+    width: 450px;
+    max-width: calc(100% - 30px);
+    padding: 48px 38px;
+    background: white;
+    border-radius: 16px;
+    box-shadow: 0 10px 35px rgba(0,0,0,.06);
+}
+
+h1 {
+    text-align: center;
+    font-size: 32px;
+    margin: 10px 0 20px;
+}
+
+.subtitle {
+    text-align: center;
+    color: #66758f;
+    margin-bottom: 30px;
+}
+
+input, select {
+    width: 100%;
+    height: 53px;
+    border: 1px solid #cbd5e4;
+    border-radius: 8px;
+    padding: 0 15px;
+    font-size: 15px;
+    margin-bottom: 24px;
+    background: white;
+}
+
+button {
+    width: 100%;
+    height: 51px;
+    border: 0;
+    border-radius: 8px;
+    background: #315bd6;
+    color: white;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+button:disabled {
+    opacity: .6;
+    cursor: wait;
+}
+
+#error {
+    color: #c62828;
+    text-align: center;
+    margin-top: 20px;
+    overflow-wrap: anywhere;
+    min-height: 20px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="login-box">
+
+    <h1>DataGate</h1>
+
+    <p class="subtitle">
+        Secure employee data workspace
+    </p>
+
+    <form id="loginForm">
+
+        <select id="role" required>
+            <option>Super Admin</option>
+            <option>HR Manager</option>
+            <option>Department Manager</option>
+            <option>Finance Officer</option>
+            <option>IT Security Auditor</option>
+            <option>Team Lead</option>
+            <option>Intern</option>
+            <option>Employee</option>
+        </select>
+
+        <input
+            id="username"
+            type="text"
+            placeholder="Username"
+            autocomplete="username"
+            required
+        >
+
+        <input
+            id="password"
+            type="password"
+            placeholder="Password"
+            autocomplete="current-password"
+            required
+        >
+
+        <button id="loginBtn" type="submit">
+            Login
+        </button>
+
+        <div id="error" role="alert"></div>
+
+    </form>
+
+</div>
+
+<script>
+"use strict";
+
+const form = document.getElementById("loginForm");
+const errorBox = document.getElementById("error");
+const loginBtn = document.getElementById("loginBtn");
+
+form.addEventListener("submit", async function(event) {
+
+    event.preventDefault();
+
+    const username = document
+        .getElementById("username")
+        .value.trim().toLowerCase();
+
+    const password = document
+        .getElementById("password")
+        .value;
+
+    const requested_role = document
+        .getElementById("role")
+        .value;
+
+    errorBox.textContent = "";
+    loginBtn.disabled = true;
+    loginBtn.textContent = "Logging in...";
+
+    try {
+
+        const response = await fetch(
+            window.location.origin + "/login",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    username: username,
+                    password: password,
+                    requested_role: requested_role,
+                    access_code: ""
+                })
+            }
+        );
+
+        const raw = await response.text();
+
+        let data;
+
+        try {
+            data = JSON.parse(raw);
+        } catch {
+            throw new Error(
+                "Backend returned HTTP " +
+                response.status +
+                " instead of valid JSON. Check the VS Code terminal."
+            );
+        }
+
+        if (!response.ok) {
+            throw new Error(
+                typeof data.detail === "string"
+                    ? data.detail
+                    : "Login failed: HTTP " + response.status
+            );
+        }
+
+        if (!data.token || !data.page || !data.role) {
+            throw new Error(
+                "Backend login response is missing session details."
+            );
+        }
+
+        const values = {
+            token: data.token,
+            name: data.name || username,
+            role: data.role,
+            page: data.page
+        };
+
+        Object.entries(values).forEach(([key, value]) => {
+            sessionStorage.setItem(key, value);
+            localStorage.setItem(key, value);
+        });
+
+        window.location.replace(
+            "/" + String(data.page).replace(/^\/+/, "")
+        );
+
+    } catch (error) {
+
+        console.error("LOGIN ERROR:", error);
+
+        errorBox.textContent =
+            error.message || "Unable to log in.";
+
+    } finally {
+
+        loginBtn.disabled = false;
+        loginBtn.textContent = "Login";
+
+    }
+});
+</script>
+
+</body>
+</html>

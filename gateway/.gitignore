@@ -1,0 +1,7 @@
+venv/
+__pycache__/
+backups/
+.env
+*.db
+*.db-*
+data/employees.csv
