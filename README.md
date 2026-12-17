@@ -18,7 +18,6 @@ The submission report, **Governed Natural-Language Data Access Gateway for MySQL
 - [Known limitations](#known-limitations)
 - [Roadmap](#roadmap)
 - [Team and mentors](#team-and-mentors)
-- [License](#license)
 - [Acknowledgements](#acknowledgements)
 - [Run locally in VS Code](#run-locally-in-vs-code)
 
@@ -176,9 +175,6 @@ For authorization testing, **Block** is the positive class. Answer correctness i
 | **Dr. K.R. Jhansi** | Internal Faculty Mentor |
 | **Mr. Abhiraj Sen** | External Industry Mentor |
 
-## License
-
-No license has been added to this repository. Contact the project maintainers for permission to reuse or redistribute the code.
 
 ## Acknowledgements
 
